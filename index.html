@@ -1,0 +1,30 @@
+<!DOCTYPE html>
+<html lang="ro"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><meta name="referrer" content="strict-origin-when-cross-origin">
+<title>Intrare</title>
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#f8faef,#0c1e18);--ink:light-dark(#123528,#f4f3e4);--line:light-dark(#a9bfa5,#4c7262);--roof:#0e5a43}
+*{box-sizing:border-box}body{margin:0;min-height:100svh;display:grid;place-items:center;background:var(--bg);color:var(--ink);font:16px/1.5 system-ui,sans-serif;padding:20px}
+form{width:100%;max-width:360px;display:grid;gap:14px}h1{font-size:32px;line-height:1.1;margin:0}
+input[type=password]{font:inherit;min-height:48px;width:100%;padding:0 20px;border:1px solid var(--line);border-radius:99px;background:transparent;color:inherit}
+button{font:inherit;font-weight:600;min-height:48px;border:0;border-radius:99px;background:var(--roof);color:#fff;cursor:pointer}button:disabled{opacity:.7}
+.t{display:flex;gap:10px;align-items:center;min-height:44px}.t input{width:20px;height:20px;accent-color:#0e5a43}p{margin:0;min-height:1.5em}:focus-visible{outline:3px solid light-dark(#123528,#f4bd3a);outline-offset:2px}
+</style></head><body>
+<form id="f"><h1>Intrare</h1><label for="p">Parola</label><input id="p" type="password" autocomplete="current-password" required><label class="t"><input id="m" type="checkbox" checked>Ține minte pe acest dispozitiv</label><button id="b">Deschide</button><p id="s" role="status"></p></form>
+<script>{
+const $=i=>document.getElementById(i),K='our-home-cheie',S=t=>$('s').textContent=t,
+b64=b=>Uint8Array.from(atob(b),c=>c.charCodeAt()),
+date=fetch('date.bin',{cache:'no-cache'}).then(r=>{if(!r.ok)throw 0;return r.arrayBuffer()}).then(b=>new Uint8Array(b));
+date.catch(()=>{});
+const mem=(v)=>{try{if(v===undefined)return localStorage.getItem(K);v===null?localStorage.removeItem(K):localStorage.setItem(K,v)}catch{return null}};
+const deschide=async raw=>{const d=await date,k=await crypto.subtle.importKey('raw',raw,'AES-GCM',false,['decrypt']),
+c=await crypto.subtle.decrypt({name:'AES-GCM',iv:d.slice(16,28)},k,d.slice(28)),{html,poze}=JSON.parse(new TextDecoder().decode(c));
+let h=html;for(const[n,b]of Object.entries(poze))h=h.replaceAll('"'+n+'"',JSON.stringify(URL.createObjectURL(new Blob([b64(b)],{type:'image/jpeg'}))));
+return()=>{document.open();document.write(h);document.close()}};
+$('f').addEventListener('submit',async ev=>{ev.preventDefault();$('b').disabled=true;S('Se deschide…');
+let d;try{d=await date}catch{S('Pagina nu s-a încărcat. Reîncarcă și mai încearcă o dată.');$('b').disabled=false;return}
+try{const p=await crypto.subtle.importKey('raw',new TextEncoder().encode($('p').value.trim()),'PBKDF2',false,['deriveBits']),
+raw=await crypto.subtle.deriveBits({name:'PBKDF2',hash:'SHA-256',salt:d.slice(0,16),iterations:600000},p,256),go=await deschide(raw);
+if($('m').checked)mem(btoa(String.fromCharCode(...new Uint8Array(raw))));go()}
+catch{S('Parola nu se potrivește.');$('b').disabled=false;$('p').select()}});
+const v=mem();if(v){$('b').disabled=true;S('Se deschide…');deschide(b64(v)).then(go=>go(),()=>{date.then(()=>mem(null),()=>{});S('Introdu parola din nou.');$('b').disabled=false})}
+}</script></body></html>
